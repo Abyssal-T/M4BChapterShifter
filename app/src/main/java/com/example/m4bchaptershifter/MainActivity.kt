@@ -249,10 +249,10 @@ class MainActivity : AppCompatActivity() {
                 // Stream-copy seeking preserved the source's ~53.754s packet timeline on some M4B files,
                 // causing players to stall at 0 and jump to the first packet timestamp.
                 val seek = if (removeFirst) "-ss ${offset / 1000.0} " else ""
+                val audioOptions = if (removeFirst) "-af asetpts=PTS-STARTPTS -c:a aac -b:a 128k " else "-c:a copy "
                 val command = "-y ${seek}-i ${quote(source.absolutePath)} -f ffmetadata -i ${quote(metadata.absolutePath)} " +
                     "-map 0:a? -map 0:v? -map_metadata 0 -map_chapters 1 " +
-                    "-af asetpts=PTS-STARTPTS -c:a aac -b:a 128k -c:v copy " +
-                    "-avoid_negative_ts make_zero ${quote(output.absolutePath)}"
+                    audioOptions + "-c:v copy -avoid_negative_ts make_zero ${quote(output.absolutePath)}"
                 log("FFmpeg command: $command")
                 FFmpegKitConfig.enableLogCallback { entry ->
                     val message = entry.message?.trim().orEmpty()
