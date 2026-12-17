@@ -237,9 +237,14 @@ class MainActivity : AppCompatActivity() {
             try {
                 val offset = if (removeFirst) chapters.first().endMs else 0L
                 val remaining = if (removeFirst) chapters.drop(1) else chapters
+                // The trimmed audio is already playing on the original media timeline.
+                // Keep its packet timestamps as produced by the current stream-copy path and
+                // move the remaining chapter boundaries forward by the removed chapter duration.
+                // The first remaining chapter is anchored at 0; subsequent boundaries retain
+                // their original absolute positions so they line up with the audio.
                 val shifted = remaining.mapIndexed { index, chapter ->
-                    val start = max(0L, chapter.startMs - offset)
-                    val end = max(start + 1, chapter.endMs - offset)
+                    val start = if (removeFirst && index == 0) 0L else chapter.startMs
+                    val end = max(start + 1, chapter.endMs)
                     Chapter(start, end, renumberTitle(chapter.title, if (removeFirst) index + 1 else index))
                 }
                 val metadata = File(cacheDir, "chapters_${System.currentTimeMillis()}.ffmeta")
