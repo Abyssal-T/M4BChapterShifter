@@ -247,7 +247,9 @@ class MainActivity : AppCompatActivity() {
                 val output = File(cacheDir, "M4B_Chapter_Shifter_${System.currentTimeMillis()}.m4b")
                 val seek = if (removeFirst) "-ss ${offset / 1000.0} " else ""
                 val command = "-y ${seek}-i ${quote(source.absolutePath)} -f ffmetadata -i ${quote(metadata.absolutePath)} " +
-                    "-map 0 -map_metadata 0 -map_chapters 1 -c copy -avoid_negative_ts make_zero ${quote(output.absolutePath)}"
+                    // Keep every audio stream and embedded cover image, but omit the source's
+                    // Nero chapter-title data track (codec tag 'text'), which the MP4 muxer rejects.
+                    "-map 0:a? -map 0:v? -map_metadata 0 -map_chapters 1 -c copy -avoid_negative_ts make_zero ${quote(output.absolutePath)}"
                 log("FFmpeg command: $command")
                 FFmpegKitConfig.enableLogCallback { entry ->
                     val message = entry.message?.trim().orEmpty()
