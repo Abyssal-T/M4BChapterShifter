@@ -245,15 +245,14 @@ class MainActivity : AppCompatActivity() {
                 val metadata = File(cacheDir, "chapters_${System.currentTimeMillis()}.ffmeta")
                 metadata.writeText(buildMetadata(shifted), Charsets.UTF_8)
                 val output = File(cacheDir, "M4B_Chapter_Shifter_${System.currentTimeMillis()}.m4b")
+                // Decode/re-encode audio when cutting so timestamps are regenerated from zero.
+                // Stream-copy seeking preserved the source's ~53.754s packet timeline on some M4B files,
+                // causing players to stall at 0 and jump to the first packet timestamp.
                 val seek = if (removeFirst) "-ss ${offset / 1000.0} " else ""
-                // Input-side stream-copy seeking can leave packet timestamps on the original
-                // timeline. Shift every mapped stream back by the cut offset to reset the
-                // exported audiobook timeline to zero while preserving relative stream sync.
-                val timelineReset = if (removeFirst) "-output_ts_offset -${offset / 1000.0} " else ""
                 val command = "-y ${seek}-i ${quote(source.absolutePath)} -f ffmetadata -i ${quote(metadata.absolutePath)} " +
-                    // Keep every audio stream and embedded cover image, but omit the source's
-                    // Nero chapter-title data track (codec tag 'text'), which the MP4 muxer rejects.
-                    "-map 0:a? -map 0:v? -map_metadata 0 -map_chapters 1 -c copy ${timelineReset}-avoid_negative_ts make_zero ${quote(output.absolutePath)}"
+                    "-map 0:a? -map 0:v? -map_metadata 0 -map_chapters 1 " +
+                    "-af asetpts=PTS-STARTPTS -c:a aac -b:a 128k -c:v copy " +
+                    "-avoid_negative_ts make_zero ${quote(output.absolutePath)}"
                 log("FFmpeg command: $command")
                 FFmpegKitConfig.enableLogCallback { entry ->
                     val message = entry.message?.trim().orEmpty()
