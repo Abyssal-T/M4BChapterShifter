@@ -245,14 +245,14 @@ class MainActivity : AppCompatActivity() {
                 val metadata = File(cacheDir, "chapters_${System.currentTimeMillis()}.ffmeta")
                 metadata.writeText(buildMetadata(shifted), Charsets.UTF_8)
                 val output = File(cacheDir, "M4B_Chapter_Shifter_${System.currentTimeMillis()}.m4b")
-                // Decode/re-encode audio when cutting so timestamps are regenerated from zero.
-                // Stream-copy seeking preserved the source's ~53.754s packet timeline on some M4B files,
-                // causing players to stall at 0 and jump to the first packet timestamp.
+                // Keep the original AAC packets. Output-side -ss discards packets before the
+                // requested cut point, then avoid_negative_ts rebases the first output packet.
+                // Unlike input-side -ss with stream copy, this avoids retaining seek-preroll packets
+                // with their original non-zero timeline.
                 val seek = if (removeFirst) "-ss ${offset / 1000.0} " else ""
-                val audioOptions = if (removeFirst) "-af asetpts=PTS-STARTPTS -c:a aac -b:a 128k " else "-c:a copy "
-                val command = "-y ${seek}-i ${quote(source.absolutePath)} -f ffmetadata -i ${quote(metadata.absolutePath)} " +
-                    "-map 0:a? -map 0:v? -map_metadata 0 -map_chapters 1 " +
-                    audioOptions + "-c:v copy -avoid_negative_ts make_zero ${quote(output.absolutePath)}"
+                val command = "-y -i ${quote(source.absolutePath)} -f ffmetadata -i ${quote(metadata.absolutePath)} " +
+                    seek + "-map 0:a? -map 0:v? -map_metadata 0 -map_chapters 1 " +
+                    "-c:a copy -c:v copy -avoid_negative_ts make_zero ${quote(output.absolutePath)}"
                 log("FFmpeg command: $command")
                 FFmpegKitConfig.enableLogCallback { entry ->
                     val message = entry.message?.trim().orEmpty()
